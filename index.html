@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OrbitTrack — Live ISS Tracker | Station abhi kahan hai?</title>
+<meta name="description" content="Track the International Space Station live on a mission-control plotting table: real position, altitude and speed, drag the time rail to scrub its orbit, and find when it next passes over your city.">
+<meta property="og:title" content="OrbitTrack — Live ISS Tracker">
+<meta property="og:description" content="ISS abhi kahan hai? Live position, orbit time-scrub aur apne sheher ke upar next pass — real satellite data se.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#14100c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2314100c'/%3E%3Ccircle cx='32' cy='32' r='10' fill='none' stroke='%237ee0b8' stroke-width='3'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='11' fill='none' stroke='%23ff6b1a' stroke-width='3' transform='rotate(-24 32 32)'/%3E%3Ccircle cx='52' cy='20' r='4' fill='%23ff6b1a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#" aria-label="OrbitTrack home">
+    <span class="brand-mark" aria-hidden="true"><i></i></span>
+    <span>ORBIT<b>TRACK</b></span>
+  </a>
+  <div class="top-status" role="status">
+    <span class="live-dot" id="liveDot" aria-hidden="true"></span>
+    <span id="liveLabel">SIGNAL DHUNDH RAHA HAI…</span>
+    <span class="top-clock" id="topClock">--:--:-- IST</span>
+  </div>
+</header>
+
+<main>
+  <!-- ═══ PLOTTING TABLE ═══ -->
+  <section class="stage" aria-label="Live ISS position map">
+    <div class="stage-head">
+      <div>
+        <p class="kicker">MISSION CONTROL · ISS (ZARYA) · NORAD 25544</p>
+        <h1>Station abhi <em>kahan</em> hai?</h1>
+        <p class="sub">Har 5 second mein real satellite signal. Neeche time-rail ghumao — orbit mein peeche aur aage, dono taraf ja sakte ho.</p>
+      </div>
+      <div class="stage-readout" aria-live="polite">
+        <span class="sr-label" id="readoutMode">LIVE POSITION</span>
+        <strong id="readoutCoords">— , —</strong>
+        <span id="readoutPlace">signal ka intezaar…</span>
+      </div>
+    </div>
+
+    <div class="map-frame" id="mapFrame">
+      <span class="corner tl" aria-hidden="true"></span><span class="corner tr" aria-hidden="true"></span>
+      <span class="corner bl" aria-hidden="true"></span><span class="corner br" aria-hidden="true"></span>
+      <canvas id="mapCanvas" aria-label="World map with the live ISS position and its orbit path"></canvas>
+      <div class="map-legend" aria-hidden="true">
+        <span><i class="lg iss"></i>ISS</span>
+        <span><i class="lg path"></i>Orbit path</span>
+        <span><i class="lg home"></i>Your base</span>
+        <span><i class="lg foot"></i>Footprint</span>
+      </div>
+      <div class="map-badge" id="visBadge">☀ DAYLIGHT</div>
+    </div>
+
+    <div class="scrub" >
+      <div class="scrub-top">
+        <label for="timeScrub">⏱ ORBIT TIME-RAIL <span id="scrubLabel">LIVE · abhi</span></label>
+        <button class="btn ghost sm" id="liveBtn" type="button" hidden>● LIVE pe wapas</button>
+      </div>
+      <input type="range" id="timeScrub" min="-50" max="50" step="1" value="0" aria-label="Scrub ISS orbit time, minutes from now">
+      <div class="scrub-scale" aria-hidden="true"><span>−50 min</span><span>−25</span><span>ABHI</span><span>+25</span><span>+50 min</span></div>
+      <p class="scrub-hint" id="scrubHint">Rail ghumate hi station uss waqt ki jagah pe chala jayega — path real orbital data se banta hai.</p>
+    </div>
+  </section>
+
+  <!-- ═══ TELEMETRY ═══ -->
+  <section class="telemetry" aria-label="ISS telemetry">
+    <div class="tele-head"><h2>Telemetry</h2><span id="teleUpdated">update: —</span></div>
+    <dl class="tele-grid" id="teleGrid">
+      <div class="tele"><dt>Latitude</dt><dd id="tLat">—</dd></div>
+      <div class="tele"><dt>Longitude</dt><dd id="tLon">—</dd></div>
+      <div class="tele"><dt>Altitude</dt><dd id="tAlt">—</dd></div>
+      <div class="tele"><dt>Speed</dt><dd id="tVel">—</dd></div>
+      <div class="tele"><dt>Footprint Ø</dt><dd id="tFoot">—</dd></div>
+      <div class="tele"><dt>Visibility</dt><dd id="tVis">—</dd></div>
+      <div class="tele"><dt>Ek orbit</dt><dd>~93 min</dd></div>
+      <div class="tele"><dt>Roz ke chakkar</dt><dd>~15.5</dd></div>
+    </dl>
+    <p class="data-note" id="dataNote">Data: <a href="https://wheretheiss.at" target="_blank" rel="noopener">wheretheiss.at</a> live satellite API. Agar network slow ho toh last signal dikhega, saaf label ke saath — fake number kabhi nahi.</p>
+  </section>
+
+  <!-- ═══ YOUR BASE / NEXT PASS ═══ -->
+  <section class="base" aria-label="Next ISS pass over your city">
+    <div class="base-copy">
+      <p class="kicker">YOUR BASE STATION</p>
+      <h2>Mere sheher ke upar kab aayega?</h2>
+      <p>Base chuno, phir hum agle 3 ghante ki orbit scan karke sabse nazdeek pass nikalenge — kitni door, kis direction mein, aur kitna upar dikhega.</p>
+      <div class="base-presets" role="group" aria-label="Choose base city">
+        <button type="button" class="chip is-on" data-base="Panvel" data-lat="18.9894" data-lon="73.1175">Panvel</button>
+        <button type="button" class="chip" data-base="Mumbai" data-lat="19.0760" data-lon="72.8777">Mumbai</button>
+        <button type="button" class="chip" data-base="Pune" data-lat="18.5204" data-lon="73.8567">Pune</button>
+        <button type="button" class="chip" data-base="Delhi" data-lat="28.6139" data-lon="77.2090">Delhi</button>
+        <button type="button" class="chip" data-base="Bengaluru" data-lat="12.9716" data-lon="77.5946">Bengaluru</button>
+        <button type="button" class="chip" id="geoBtn">◎ Meri location</button>
+      </div>
+      <div class="base-now" aria-live="polite">
+        <div><span>Abhi ki doori</span><strong id="baseDist">—</strong></div>
+        <div><span>Direction</span><strong id="baseBearing">—</strong></div>
+        <div><span>Aasmaan mein unchai</span><strong id="baseElev">—</strong></div>
+      </div>
+      <button class="btn primary" id="passBtn" type="button">🛰 Next pass dhundo (agle 3 ghante)</button>
+      <p class="pass-result" id="passResult" aria-live="polite">Pass scan abhi chalaya nahi — button dabao, orbit ka hisaab lagta hai.</p>
+    </div>
+    <aside class="compass-card" aria-hidden="true">
+      <div class="compass" id="compass">
+        <span class="c-n">N</span><span class="c-e">E</span><span class="c-s">S</span><span class="c-w">W</span>
+        <div class="needle" id="needle"></div>
+        <div class="compass-core">🛰</div>
+      </div>
+      <p id="compassCaption">Needle station ki taraf ishara karti hai</p>
+    </aside>
+  </section>
+
+  <!-- ═══ SIGHTING LOG ═══ -->
+  <section class="log" aria-label="Your ISS sighting log">
+    <div class="log-head">
+      <div>
+        <p class="kicker">SIGHTING LOG</p>
+        <h2>“Maine dekha!” wala register</h2>
+      </div>
+      <div class="log-count"><strong id="logCount">0</strong><span>sightings</span></div>
+    </div>
+    <form class="log-form" id="logForm">
+      <input id="logNote" type="text" maxlength="90" placeholder="Note likho — jaise: chhat se, bahut chamak raha tha" aria-label="Sighting note">
+      <button class="btn primary" type="submit">✦ Maine dekha — log karo</button>
+    </form>
+    <ul class="log-list" id="logList"></ul>
+    <p class="log-empty" id="logEmpty">Abhi register khaali hai. Shaam ko aasmaan dekho — ek chamakta sitara bina blink kiye tezi se guzrega, wahi ISS hai. Pehli sighting yahan darj karo.</p>
+    <div class="log-actions">
+      <button class="btn ghost" id="copyBtn" type="button">⧉ Summary copy karo</button>
+      <button class="btn ghost" id="refreshBtn" type="button">↻ Signal refresh</button>
+    </div>
+  </section>
+
+  <section class="facts" aria-label="ISS facts">
+    <article><strong>7.66 km/s</strong><span>Itni speed ki Mumbai se Delhi ~2 minute mein — station har 93 minute mein poori Dharti ka chakkar lagata hai.</span></article>
+    <article><strong>~408 km upar</strong><span>Itna upar ki wahan se poora Maharashtra ek nazar mein dikh jata hai, aur suraj roz 16 baar ugta hai.</span></article>
+    <article><strong>Bina telescope</strong><span>Shaam ya subah ke dhundhlake mein ISS sabse chamakdaar “sitara” hota hai — plane se alag, ye blink nahi karta.</span></article>
+  </section>
+</main>
+
+<footer>
+  <p>OrbitTrack · Built by Siddhesh · Live data wheretheiss.at · Sighting log sirf tumhare browser mein rehta hai</p>
+</footer>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="script.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
+<script src="gsap-enhance.js" defer></script>
+</body>
+</html>
